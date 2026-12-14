@@ -1,13 +1,21 @@
 import { firestoreService, FirestoreTask, FirestoreEvent, FirestoreConversation, FirestoreMemory } from './firestoreService';
 import { auth } from './firebase';
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ||
-  (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'
-    ? '/api/v1'
-    : 'http://localhost:8000/api/v1');
-
 class ApiClient {
+  private getApiBase(): string {
+    if (process.env.NEXT_PUBLIC_API_URL) {
+      return process.env.NEXT_PUBLIC_API_URL.replace(/\/+$/, '');
+    }
+    // Server-side calls resolve the Vercel internal service binding at runtime
+    if (typeof window === 'undefined') {
+      if (process.env.BACKEND_URL) {
+        return new URL('/api/v1', process.env.BACKEND_URL).toString().replace(/\/+$/, '');
+      }
+      return 'http://127.0.0.1:8000/api/v1';
+    }
+    // Browser calls use the shared origin /api/v1 path routed to the backend service
+    return '/api/v1';
+  }
   private getToken(): string | null {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('perassist_token');
@@ -41,7 +49,7 @@ class ApiClient {
 
   // --- AUTH (Fallback/Legacy Backend Bridge) ---
   async login(usernameOrEmail: string, password: string) {
-    const res = await fetch(`${API_BASE}/auth/login`, {
+    const res = await fetch(`${this.getApiBase()}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -60,7 +68,7 @@ class ApiClient {
   }
 
   async register(payload: { name: string; username?: string; email?: string; password: string; avatar?: string }, autoSetToken = false) {
-    const res = await fetch(`${API_BASE}/auth/register`, {
+    const res = await fetch(`${this.getApiBase()}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -77,7 +85,7 @@ class ApiClient {
 
   async guestLogin() {
     try {
-      const res = await fetch(`${API_BASE}/auth/guest`, {
+      const res = await fetch(`${this.getApiBase()}/auth/guest`, {
         method: 'POST',
         headers: this.getHeaders()
       });
@@ -131,7 +139,7 @@ class ApiClient {
 
     // 2. Call backend Gemini AI endpoint
     try {
-      const res = await fetch(`${API_BASE}/chat/message`, {
+      const res = await fetch(`${this.getApiBase()}/chat/message`, {
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify({
@@ -242,7 +250,7 @@ class ApiClient {
   // --- DOCUMENTS & RAG ---
   async listDocuments() {
     try {
-      const res = await fetch(`${API_BASE}/documents/`, { headers: this.getHeaders() });
+      const res = await fetch(`${this.getApiBase()}/documents/`, { headers: this.getHeaders() });
       if (res.ok) return await res.json();
     } catch {}
     return [];
@@ -251,7 +259,7 @@ class ApiClient {
   async uploadDocument(file: File) {
     const formData = new FormData();
     formData.append('file', file);
-    const res = await fetch(`${API_BASE}/documents/upload`, {
+    const res = await fetch(`${this.getApiBase()}/documents/upload`, {
       method: 'POST',
       headers: this.getHeaders(true),
       body: formData
@@ -262,7 +270,7 @@ class ApiClient {
   }
 
   async queryDocument(docId: number | string, question: string, model = 'gemini-flash-latest') {
-    const res = await fetch(`${API_BASE}/documents/${docId}/query`, {
+    const res = await fetch(`${this.getApiBase()}/documents/${docId}/query`, {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify({ question, model })
@@ -277,7 +285,7 @@ class ApiClient {
     model = 'gemini-flash-latest',
     saveAsDoc = false
   ) {
-    const res = await fetch(`${API_BASE}/documents/summarize_text`, {
+    const res = await fetch(`${this.getApiBase()}/documents/summarize_text`, {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify({ text, title, mode, model, save_as_doc: saveAsDoc })
@@ -289,7 +297,7 @@ class ApiClient {
 
   async toggleDocumentFavorite(docId: number | string) {
     try {
-      const res = await fetch(`${API_BASE}/documents/${docId}/favorite`, {
+      const res = await fetch(`${this.getApiBase()}/documents/${docId}/favorite`, {
         method: 'PUT',
         headers: this.getHeaders()
       });
@@ -301,7 +309,7 @@ class ApiClient {
 
   async deleteDocument(docId: number | string) {
     try {
-      const res = await fetch(`${API_BASE}/documents/${docId}`, {
+      const res = await fetch(`${this.getApiBase()}/documents/${docId}`, {
         method: 'DELETE',
         headers: this.getHeaders()
       });
@@ -391,7 +399,7 @@ class ApiClient {
 
   async aiBreakdownTask(title: string, description?: string) {
     try {
-      const res = await fetch(`${API_BASE}/tasks/ai-breakdown`, {
+      const res = await fetch(`${this.getApiBase()}/tasks/ai-breakdown`, {
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify({ title, description })
@@ -499,7 +507,7 @@ class ApiClient {
   async aiSchedule(prompt: string, model: string = 'gemini-flash-latest') {
     // 1. Attempt backend AI scheduling endpoint
     try {
-      const res = await fetch(`${API_BASE}/calendar/ai-schedule`, {
+      const res = await fetch(`${this.getApiBase()}/calendar/ai-schedule`, {
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify({ prompt, model })
@@ -698,7 +706,7 @@ class ApiClient {
   // --- NOTIFICATIONS ---
   async listNotifications() {
     try {
-      const res = await fetch(`${API_BASE}/notifications/`, { headers: this.getHeaders() });
+      const res = await fetch(`${this.getApiBase()}/notifications/`, { headers: this.getHeaders() });
       if (res.ok) return await res.json();
     } catch {}
     return [
@@ -715,7 +723,7 @@ class ApiClient {
 
   async markNotificationRead(id: number | string) {
     try {
-      const res = await fetch(`${API_BASE}/notifications/${id}/read`, {
+      const res = await fetch(`${this.getApiBase()}/notifications/${id}/read`, {
         method: 'PUT',
         headers: this.getHeaders()
       });
@@ -727,7 +735,7 @@ class ApiClient {
 
   async markAllNotificationsRead() {
     try {
-      const res = await fetch(`${API_BASE}/notifications/read-all`, {
+      const res = await fetch(`${this.getApiBase()}/notifications/read-all`, {
         method: 'PUT',
         headers: this.getHeaders()
       });
@@ -739,7 +747,7 @@ class ApiClient {
 
   async deleteNotification(id: number | string) {
     try {
-      const res = await fetch(`${API_BASE}/notifications/${id}`, {
+      const res = await fetch(`${this.getApiBase()}/notifications/${id}`, {
         method: 'DELETE',
         headers: this.getHeaders()
       });
@@ -769,7 +777,7 @@ class ApiClient {
   // --- AI TOOLS & AGENTS ---
   async executeTool(toolId: string, inputs: Record<string, any>, model = 'gemini-flash-latest') {
     try {
-      const res = await fetch(`${API_BASE}/tools/execute`, {
+      const res = await fetch(`${this.getApiBase()}/tools/execute`, {
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify({
@@ -794,7 +802,7 @@ class ApiClient {
 
   async listAgents() {
     try {
-      const res = await fetch(`${API_BASE}/agents/list`, { headers: this.getHeaders() });
+      const res = await fetch(`${this.getApiBase()}/agents/list`, { headers: this.getHeaders() });
       if (res.ok) return await res.json();
     } catch {}
     return null;
@@ -802,7 +810,7 @@ class ApiClient {
 
   async executeAgent(agentId: string, prompt: string, inputs: Record<string, any> = {}, model = 'gemini-flash-latest') {
     try {
-      const res = await fetch(`${API_BASE}/agents/execute`, {
+      const res = await fetch(`${this.getApiBase()}/agents/execute`, {
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify({

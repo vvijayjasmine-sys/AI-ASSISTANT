@@ -13,10 +13,10 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
     
-    # Database: SQLite fallback by default for zero-setup, or Postgres if DATABASE_URL is set
+    # Database: SQLite fallback by default for zero-setup (uses /tmp on Vercel), or Postgres if DATABASE_URL is set
     DATABASE_URL: str = os.getenv(
-        "DATABASE_URL", 
-        "sqlite+aiosqlite:///./perassist.db"
+        "DATABASE_URL",
+        "sqlite+aiosqlite:////tmp/perassist.db" if os.getenv("VERCEL") else "sqlite+aiosqlite:///./perassist.db"
     )
     
     # AI Keys & Models
@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     DEFAULT_MODEL: str = os.getenv("DEFAULT_MODEL", "gemini-1.5-flash")
     
     # Upload storage directory
-    UPLOAD_DIR: str = os.getenv("UPLOAD_DIR", "./uploads")
+    UPLOAD_DIR: str = os.getenv("UPLOAD_DIR", "/tmp/uploads" if os.getenv("VERCEL") else "./uploads")
     MAX_UPLOAD_SIZE_MB: int = 25
     
     # CORS
